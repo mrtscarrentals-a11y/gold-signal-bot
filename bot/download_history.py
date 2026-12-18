@@ -23,7 +23,7 @@ def main() -> None:
 
     target = pd.Timestamp.now(tz="UTC") - pd.Timedelta(days=30.5 * args.months)
     parts, end = [], None
-    for _ in range(40):  # safety cap
+    for _ in range(60):  # safety cap
         df = fetch_twelvedata(cfg.symbol, "5min", 5000, key, end_date=end)
         if df.empty:
             break
