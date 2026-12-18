@@ -1,12 +1,12 @@
 {
   "history": [],
-  "updated": "2026-12-18T01:33:08.059477+00:00",
+  "updated": "2026-12-18T02:29:17.305096+00:00",
   "market": {
-    "time": "2026-12-18T01:30:00+00:00",
+    "time": "2026-12-18T02:25:00+00:00",
     "note": "Range still forming",
-    "price": 3706.05,
-    "trend_1h": "down",
-    "atr_15m": 7.07
+    "price": 3694.18,
+    "trend_1h": "mixed",
+    "atr_15m": 7.74
   },
   "latest": null,
   "account": {
