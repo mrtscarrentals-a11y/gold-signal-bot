@@ -69,8 +69,8 @@ def run(df5: pd.DataFrame, df1h: pd.DataFrame | None, now: pd.Timestamp, cfg: Co
         if not s_sig:
             continue
         today = sum(1 for h in history if h.get("strategy") == name and h["time"].startswith(day))
-        if any(h.get("status") == "open" for h in history):
-            ctx["note"] = "A signal is already open, waiting for it to finish"
+        if any(h.get("status") == "open" and h.get("strategy") == name for h in history):
+            ctx["note"] = f"{name}: a signal is already open, waiting for it to finish"
         elif daily_loss_hit(history, t, cfg):
             ctx["note"] = f"Daily loss limit ({cfg.daily_loss_limit_pct}%) reached, signals paused"
         elif max_per_day and today >= max_per_day:
