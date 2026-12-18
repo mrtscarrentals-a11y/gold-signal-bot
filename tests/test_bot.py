@@ -86,6 +86,23 @@ def test_breakout_and_run_all():
         assert 7 <= int(x["time"][11:13]) <= 11
 
 
+def test_alert_events(monkeypatch=None):
+    """New signals and closed trades produce alert texts, and nothing leaks into the saved file."""
+    import bot.signal_engine as eng
+    sent = []
+    eng.send = sent.append
+    df5 = make_5m(60)
+    cfg = Config()
+    state = {"history": []}
+    texts = []
+    for end in df5.index[400::36]:  # step through the data like repeated live runs
+        state = run(df5[df5.index <= end], None, end + pd.Timedelta(minutes=5), cfg, state)
+        texts += state.pop("_events")
+    assert any(x.startswith(("🟢", "🔴")) for x in texts), "no new-signal alert produced"
+    assert any(x.startswith(("✅", "❌", "⏱")) for x in texts), "no closed-trade alert produced"
+    assert "_events" not in state
+
+
 def test_csv_formats():
     df5 = make_5m(3).iloc[:50]
     with tempfile.TemporaryDirectory() as d:

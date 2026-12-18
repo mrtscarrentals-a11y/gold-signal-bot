@@ -13,6 +13,7 @@ import pandas as pd
 
 from .config import Config
 from .data import PERIOD, completed, fetch_twelvedata, load_csv
+from .notify import closed_text, new_signal_text, send
 from .simulate import resolve
 from .strategy import STRATEGIES, build_frames, slice_frames
 
@@ -29,13 +30,17 @@ def load_state(path: Path) -> dict:
     return {"history": []}
 
 
-def update_open_signals(history: list, df5: pd.DataFrame, cfg: Config) -> None:
+def update_open_signals(history: list, df5: pd.DataFrame, cfg: Config) -> list:
+    """Closes finished signals. Returns alert texts for the ones that just ended."""
+    events = []
     for s in history:
         if s.get("status") != "open":
             continue
         res = resolve(df5, s["direction"], s["entry"], s["sl"], s["tp"], pd.Timestamp(s["time"]), cfg)
         if res:
             s.update(res)
+            events.append(closed_text(s))
+    return events
 
 
 def daily_loss_hit(history: list, t: pd.Timestamp, cfg: Config) -> bool:
@@ -51,7 +56,7 @@ def run(df5: pd.DataFrame, df1h: pd.DataFrame | None, now: pd.Timestamp, cfg: Co
     if df1h is not None:
         df1h = completed(df1h, PERIOD["1h"], t)
     history = state.get("history", [])
-    update_open_signals(history, df5, cfg)
+    events = update_open_signals(history, df5, cfg)
 
     frames = slice_frames(build_frames(df5, df1h), t)
     sig, ctx = None, {"time": t.isoformat(), "note": ""}
@@ -77,7 +82,9 @@ def run(df5: pd.DataFrame, df1h: pd.DataFrame | None, now: pd.Timestamp, cfg: Co
         sig["id"] = t.strftime("%Y%m%d%H%M")
         sig["status"] = "open"
         history.append(sig)
+        events.append(new_signal_text(sig))
 
+    state["_events"] = events  # alert texts, removed before saving
     state["history"] = history[-MAX_HISTORY:]
     state["updated"] = now.isoformat()
     state["market"] = ctx
@@ -105,6 +112,8 @@ def main() -> None:
 
     state = run(df5, df1h, now, cfg, load_state(out))
     out.parent.mkdir(parents=True, exist_ok=True)
+    for text in state.pop("_events", []):
+        send(text)
     tmp = out.with_suffix(".tmp")
     tmp.write_text(json.dumps(state, indent=2))
     tmp.replace(out)
