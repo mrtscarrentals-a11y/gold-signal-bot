@@ -26,10 +26,18 @@ def completed(df: pd.DataFrame, period: pd.Timedelta, t: pd.Timestamp) -> pd.Dat
     return df.iloc[:n]
 
 
+def market_hours(df: pd.DataFrame) -> pd.DataFrame:
+    """Gold only trades Sunday ~22:00 UTC to Friday ~22:00 UTC. Some data feeds also contain weekend
+    quotes, which distort EMAs and ATR, so drop anything outside those hours."""
+    dow, hour = df.index.dayofweek, df.index.hour
+    closed = (dow == 5) | ((dow == 6) & (hour < 22)) | ((dow == 4) & (hour >= 22))
+    return df[~closed]
+
+
 def _clean(df: pd.DataFrame) -> pd.DataFrame:
     df = df[OHLC].astype(float)
     df = df[~df.index.duplicated(keep="last")].sort_index()
-    return df.dropna()
+    return market_hours(df.dropna())
 
 
 def fetch_twelvedata(symbol: str, interval: str, outputsize: int, apikey: str,
