@@ -19,40 +19,23 @@
         "Range is a normal size (7.7 x ATR)"
       ],
       "id": "202612180750",
-      "status": "open"
+      "status": "tp",
+      "exit": 3645.2,
+      "exit_time": "2026-12-18T10:20:00+00:00",
+      "r": 1.48
     }
   ],
-  "updated": "2026-12-18T10:15:14.447811+00:00",
+  "updated": "2026-12-18T10:57:54.449104+00:00",
   "market": {
-    "time": "2026-12-18T10:15:00+00:00",
+    "time": "2026-12-18T10:55:00+00:00",
     "note": "Today's breakout already happened earlier",
-    "price": 3646.22,
+    "price": 3648.81,
     "trend_1h": "down",
-    "atr_15m": 6.25,
+    "atr_15m": 5.89,
     "range_high": 3711.54,
     "range_low": 3669.93
   },
-  "latest": {
-    "time": "2026-12-18T07:50:00+00:00",
-    "strategy": "london_breakout",
-    "direction": "SELL",
-    "entry": 3669.38,
-    "sl": 3685.51,
-    "tp": 3645.2,
-    "stop_distance": 16.12,
-    "rr": 1.5,
-    "lot": 0.06,
-    "risk_usd": 96.74,
-    "confidence": 100,
-    "reasons": [
-      "First 15M close below the range (3669.93 - 3711.54)",
-      "1H trend agrees with the breakout",
-      "Strong breakout candle (large body)",
-      "Range is a normal size (7.7 x ATR)"
-    ],
-    "id": "202612180750",
-    "status": "open"
-  },
+  "latest": null,
   "account": {
     "balance": 10000.0,
     "risk_pct": 1.0,
