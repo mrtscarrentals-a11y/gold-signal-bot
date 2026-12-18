@@ -25,6 +25,17 @@ class Config:
     atr_ratio_min: float = 0.6       # 15M ATR vs its 50-bar median: avoid dead or wild markets
     atr_ratio_max: float = 2.5
 
+    # London breakout: Asian range is 00:00-07:00 UTC, breakout must close by bo_end_hour
+    bo_end_hour: int = 11
+    bo_buffer_atr: float = 0.1       # close must clear the range by this much ATR
+    bo_range_min_atr: float = 2.0    # Asian range size in 15M ATRs: skip tiny or huge ranges
+    bo_range_max_atr: float = 15.0
+    bo_trend_filter: bool = False    # require the 1H trend to agree with the breakout
+    bo_max_chase_atr: float = 1.0
+
+    # Strategies the live engine checks, in priority order
+    strategies: tuple = ("pullback", "london_breakout")
+
     # Sessions (UTC), Monday to Friday only: London + New York
     session_start_utc: int = 7
     session_end_utc: int = 20

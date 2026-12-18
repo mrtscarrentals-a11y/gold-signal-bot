@@ -14,7 +14,7 @@ import pandas as pd
 from .config import Config
 from .data import PERIOD, completed, fetch_twelvedata, load_csv
 from .simulate import resolve
-from .strategy import build_frames, evaluate, slice_frames
+from .strategy import STRATEGIES, build_frames, slice_frames
 
 OUT = Path(__file__).resolve().parent.parent / "docs" / "signals.json"
 MAX_HISTORY = 300
@@ -54,13 +54,25 @@ def run(df5: pd.DataFrame, df1h: pd.DataFrame | None, now: pd.Timestamp, cfg: Co
     update_open_signals(history, df5, cfg)
 
     frames = slice_frames(build_frames(df5, df1h), t)
-    sig, ctx = evaluate(frames, t, cfg)
-
-    if sig:
-        if any(s.get("status") == "open" for s in history):
-            sig, ctx["note"] = None, "A signal is already open, waiting for it to finish"
+    sig, ctx = None, {"time": t.isoformat(), "note": ""}
+    day = t.strftime("%Y-%m-%d")
+    for name in cfg.strategies:
+        fn, max_per_day = STRATEGIES[name]
+        s_sig, s_ctx = fn(frames, t, cfg)
+        if name == cfg.strategies[0] or s_sig:
+            ctx = s_ctx  # dashboard shows the first strategy's market view unless another fires
+        if not s_sig:
+            continue
+        today = sum(1 for h in history if h.get("strategy") == name and h["time"].startswith(day))
+        if any(h.get("status") == "open" for h in history):
+            ctx["note"] = "A signal is already open, waiting for it to finish"
         elif daily_loss_hit(history, t, cfg):
-            sig, ctx["note"] = None, f"Daily loss limit ({cfg.daily_loss_limit_pct}%) reached, signals paused"
+            ctx["note"] = f"Daily loss limit ({cfg.daily_loss_limit_pct}%) reached, signals paused"
+        elif max_per_day and today >= max_per_day:
+            ctx["note"] = f"{name}: daily signal already used"
+        else:
+            sig = s_sig
+            break
     if sig:
         sig["id"] = t.strftime("%Y%m%d%H%M")
         sig["status"] = "open"
@@ -69,7 +81,7 @@ def run(df5: pd.DataFrame, df1h: pd.DataFrame | None, now: pd.Timestamp, cfg: Co
     state["history"] = history[-MAX_HISTORY:]
     state["updated"] = now.isoformat()
     state["market"] = ctx
-    state["latest"] = sig
+    state["latest"] = sig or next((h for h in reversed(history) if h.get("status") == "open"), None)
     state["account"] = {"balance": cfg.account_balance, "risk_pct": cfg.risk_pct, "mode": "DEMO / signals only"}
     return state
 

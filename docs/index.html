@@ -44,7 +44,7 @@
   <div class="card" id="signal"></div>
   <div class="card"><h2>Market view</h2><div class="grid" id="market"></div><div class="sub" id="marketnote"></div></div>
   <div class="card"><h2>Live record</h2><div class="grid" id="live"></div></div>
-  <div class="card"><h2>Backtest (past data)</h2><div class="grid" id="bt"></div><div class="sub" id="btnote"></div></div>
+  <div class="card"><h2>Backtest by strategy</h2><div style="overflow-x:auto"><table id="bt"></table></div><div class="sub" id="btnote" style="margin-top:8px"></div></div>
   <div class="card"><h2>Signal history</h2><div style="overflow-x:auto"><table id="hist"></table></div></div>
   <div class="card"><h2>Chart</h2><div id="chart"></div></div>
 
@@ -122,10 +122,14 @@ function liveStats(h) {
     renderSignal(null, null);
   }
   const b = await getJson('backtest.json');
-  if (b) {
-    renderStats($('bt'), b.stats);
-    $('btnote').textContent = 'Tested ' + fmtTime(b.range.from) + ' to ' + fmtTime(b.range.to) + ', spread cost included.';
-  } else { $('bt').innerHTML = '<div class="sub">Run the Backtest workflow to fill this in</div>'; }
+  if (b && b.strategies) {
+    const row = (label, s) => s && s.trades ? `<tr><td>${esc(label)}</td><td>${esc(s.trades)}</td><td>${esc(s.win_rate_pct)}%</td>
+      <td class="${s.total_r >= 0 ? 'buy' : 'sell'}">${esc(s.total_r)}</td><td>${esc(s.profit_factor ?? '-')}</td></tr>` :
+      `<tr><td>${esc(label)}</td><td colspan="4" class="sub">no trades</td></tr>`;
+    $('bt').innerHTML = '<tr><th>Strategy</th><th>Trades</th><th>Win</th><th>Total R</th><th>PF</th></tr>' +
+      Object.entries(b.strategies).map(([n, r]) => row(n.replace(/_/g, ' '), r.stats) + row('  train', r.train) + row('  test', r.test)).join('');
+    $('btnote').textContent = 'Tested ' + fmtTime(b.range.from) + ' to ' + fmtTime(b.range.to) + ', spread included. "Test" is the most recent third, never used to design the rules. R = multiples of the amount risked.';
+  } else { $('bt').innerHTML = '<tr><td class="sub">Run the Backtest workflow to fill this in</td></tr>'; }
 })();
 </script>
 

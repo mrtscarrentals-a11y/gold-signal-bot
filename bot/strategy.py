@@ -128,23 +128,104 @@ def evaluate(fr: dict, t: pd.Timestamp, cfg: Config):
 
     entry = float(b5["close"])
     swing = float(w["low"].min() if d == 1 else w["high"].max())
+    raw_sl = swing - 0.25 * atr15 if d == 1 else swing + 0.25 * atr15
+    sig = make_signal(d, entry, raw_sl, atr15, t, cfg, "pullback", score, reasons)
+    ctx["note"] = "Signal generated"
+    return sig, ctx
+
+
+def make_signal(d: int, entry: float, raw_sl: float, atr15: float, t: pd.Timestamp,
+                cfg: Config, strategy: str, score: int, reasons: list) -> dict:
+    """Clamp the stop to 1-3 ATR, set take profit by the risk:reward ratio, size the position."""
     if d == 1:
-        sl = min(swing - 0.25 * atr15, entry - cfg.sl_atr_min * atr15)
+        sl = min(raw_sl, entry - cfg.sl_atr_min * atr15)
         sl = max(sl, entry - cfg.sl_atr_max * atr15)
     else:
-        sl = max(swing + 0.25 * atr15, entry + cfg.sl_atr_min * atr15)
+        sl = max(raw_sl, entry + cfg.sl_atr_min * atr15)
         sl = min(sl, entry + cfg.sl_atr_max * atr15)
     dist = abs(entry - sl)
     tp = entry + d * cfg.rr * dist
     lots, risk_usd = lot_size(dist, cfg)
-
-    sig = {
-        "time": t.isoformat(),
+    return {
+        "time": t.isoformat(), "strategy": strategy,
         "direction": "BUY" if d == 1 else "SELL",
         "entry": round(entry, 2), "sl": round(sl, 2), "tp": round(tp, 2),
         "stop_distance": round(dist, 2), "rr": cfg.rr,
         "lot": lots, "risk_usd": risk_usd,
         "confidence": int(score), "reasons": reasons,
     }
+
+
+def evaluate_london_breakout(fr: dict, t: pd.Timestamp, cfg: Config):
+    """Trade the FIRST 15M close outside the Asian range (00:00-07:00 UTC) during the London morning."""
+    f5, f15, f1h = fr["5min"], fr["15min"], fr["1h"]
+    ctx = {"time": t.isoformat(), "note": ""}
+    if len(f5) < 30 or len(f15) < 60 or len(f1h) < 210:
+        ctx["note"] = "Not enough price history yet"
+        return None, ctx
+    b5, b15, b1h = f5.iloc[-1], f15.iloc[-1], f1h.iloc[-1]
+    atr15 = float(b15["atr"])
+    t1h = _trend(b1h, "ema50", "ema200")
+    ctx.update(price=round(float(b5["close"]), 2), trend_1h=_name(t1h), atr_15m=round(atr15, 2))
+
+    day = t.normalize()
+    if t.weekday() >= 5:
+        ctx["note"] = "Weekend"
+        return None, ctx
+    asian = f5[(f5.index >= day) & (f5.index < day + pd.Timedelta(hours=7))]
+    if len(asian) < 60:
+        ctx["note"] = "No Asian range yet"
+        return None, ctx
+    hi, lo = float(asian["high"].max()), float(asian["low"].min())
+    ctx.update(asian_high=round(hi, 2), asian_low=round(lo, 2))
+    ratio = (hi - lo) / atr15 if atr15 > 0 else 0
+    if not (cfg.bo_range_min_atr <= ratio <= cfg.bo_range_max_atr):
+        ctx["note"] = "Asian range too small or too large today"
+        return None, ctx
+
+    today = f15[f15.index >= day + pd.Timedelta(hours=7)]
+    buf = cfg.bo_buffer_atr * atr15
+    out = today[(today["close"] > hi + buf) | (today["close"] < lo - buf)]
+    if out.empty:
+        ctx["note"] = "Waiting for a breakout of the Asian range"
+        return None, ctx
+    first, first_end = out.iloc[0], out.index[0] + PERIOD["15min"]
+    if first_end > day + pd.Timedelta(hours=cfg.bo_end_hour):
+        ctx["note"] = "Breakout came too late in the session"
+        return None, ctx
+    if t - first_end > pd.Timedelta(minutes=30):
+        ctx["note"] = "Today's breakout already happened earlier"
+        return None, ctx
+
+    d = 1 if first["close"] > hi else -1
+    entry = float(b5["close"])
+    edge = hi if d == 1 else lo
+    if d * (entry - edge) > cfg.bo_max_chase_atr * atr15:
+        ctx["note"] = "Price already ran too far from the range"
+        return None, ctx
+    if cfg.bo_trend_filter and t1h != d:
+        ctx["note"] = "Breakout goes against the 1H trend"
+        return None, ctx
+
+    score = 60
+    reasons = [f"First 15M close {'above' if d == 1 else 'below'} the Asian range ({lo:.2f} - {hi:.2f})"]
+    if t1h == d:
+        score += 20
+        reasons.append("1H trend agrees with the breakout")
+    body = abs(first["close"] - first["open"]) / max(first["high"] - first["low"], 1e-9)
+    if body > 0.5:
+        score += 10
+        reasons.append("Strong breakout candle (large body)")
+    if 3 <= ratio <= 10:
+        score += 10
+        reasons.append(f"Asian range is a normal size ({ratio:.1f} x ATR)")
+    sig = make_signal(d, entry, (hi + lo) / 2, atr15, t, cfg, "london_breakout", score, reasons)
     ctx["note"] = "Signal generated"
     return sig, ctx
+
+
+# name -> (function, max signals per day). None means no daily cap.
+STRATEGIES = {
+    "pullback": (evaluate, None),
+    "london_breakout": (evaluate_london_breakout, 1),
+}

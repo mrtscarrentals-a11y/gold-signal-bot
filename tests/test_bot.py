@@ -5,11 +5,11 @@ from pathlib import Path
 
 import pandas as pd
 
-from bot.backtest import run_backtest
+from bot.backtest import run_all, run_backtest
 from bot.config import Config
 from bot.data import PERIOD, completed, load_csv, resample_ohlc
 from bot.signal_engine import run
-from bot.strategy import build_frames, evaluate, lot_size, slice_frames
+from bot.strategy import STRATEGIES, build_frames, evaluate, lot_size, slice_frames
 from tests.synth import make_5m
 
 
@@ -35,17 +35,19 @@ def test_no_lookahead():
     df5 = make_5m(40)
     cfg = Config()
     full = build_frames(df5)
-    checked = 0
     times = (full["15min"].index + pd.Timedelta(minutes=15))[300:]
-    for t in times[::7]:
-        a, _ = evaluate(slice_frames(full, t), t, cfg)
-        cut = df5[df5.index < t]
-        b, _ = evaluate(slice_frames(build_frames(cut), t), t, cfg)
-        assert (a is None) == (b is None), t
-        if a:
-            assert a["entry"] == b["entry"] and a["sl"] == b["sl"] and a["tp"] == b["tp"]
-            checked += 1
-    print("signals compared:", checked)
+    for name, (fn, _) in STRATEGIES.items():
+        checked = 0
+        for t in times[::3]:
+            a, _ = fn(slice_frames(full, t), t, cfg)
+            cut = df5[df5.index < t]
+            b, _ = fn(slice_frames(build_frames(cut), t), t, cfg)
+            assert (a is None) == (b is None), (name, t)
+            if a:
+                assert a["entry"] == b["entry"] and a["sl"] == b["sl"] and a["tp"] == b["tp"]
+                checked += 1
+        print(name, "signals compared:", checked)
+        assert checked > 0
 
 
 def test_backtest_and_engine_run():
@@ -69,6 +71,19 @@ def test_backtest_and_engine_run():
             state = run(df5[df5.index <= end], None, now, cfg, state)
         json.dumps(state)  # must be serialisable
         assert "market" in state and "history" in state
+
+
+def test_breakout_and_run_all():
+    df5 = make_5m(60)
+    res = run_all(df5, Config())
+    for name, r in res["strategies"].items():
+        print(name, r["stats"].get("trades"), "train", r["train"].get("trades"), "test", r["test"].get("trades"))
+    bo = res["strategies"]["london_breakout"]
+    assert bo["stats"]["trades"] > 5
+    days = [x["time"][:10] for x in bo["trades"]]
+    assert len(days) == len(set(days)), "more than one breakout trade in a day"
+    for x in bo["trades"]:
+        assert 7 <= int(x["time"][11:13]) <= 11
 
 
 def test_csv_formats():
