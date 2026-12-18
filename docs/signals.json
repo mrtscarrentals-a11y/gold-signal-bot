@@ -1,14 +1,58 @@
 {
-  "history": [],
-  "updated": "2026-12-18T02:29:17.305096+00:00",
+  "history": [
+    {
+      "time": "2026-12-18T07:50:00+00:00",
+      "strategy": "london_breakout",
+      "direction": "SELL",
+      "entry": 3669.38,
+      "sl": 3685.51,
+      "tp": 3645.2,
+      "stop_distance": 16.12,
+      "rr": 1.5,
+      "lot": 0.06,
+      "risk_usd": 96.74,
+      "confidence": 100,
+      "reasons": [
+        "First 15M close below the range (3669.93 - 3711.54)",
+        "1H trend agrees with the breakout",
+        "Strong breakout candle (large body)",
+        "Range is a normal size (7.7 x ATR)"
+      ],
+      "id": "202612180750",
+      "status": "open"
+    }
+  ],
+  "updated": "2026-12-18T07:52:40.337382+00:00",
   "market": {
-    "time": "2026-12-18T02:25:00+00:00",
-    "note": "Range still forming",
-    "price": 3694.18,
-    "trend_1h": "mixed",
-    "atr_15m": 7.74
+    "time": "2026-12-18T07:50:00+00:00",
+    "note": "Signal generated",
+    "price": 3669.38,
+    "trend_1h": "down",
+    "atr_15m": 5.37,
+    "range_high": 3711.54,
+    "range_low": 3669.93
   },
-  "latest": null,
+  "latest": {
+    "time": "2026-12-18T07:50:00+00:00",
+    "strategy": "london_breakout",
+    "direction": "SELL",
+    "entry": 3669.38,
+    "sl": 3685.51,
+    "tp": 3645.2,
+    "stop_distance": 16.12,
+    "rr": 1.5,
+    "lot": 0.06,
+    "risk_usd": 96.74,
+    "confidence": 100,
+    "reasons": [
+      "First 15M close below the range (3669.93 - 3711.54)",
+      "1H trend agrees with the breakout",
+      "Strong breakout candle (large body)",
+      "Range is a normal size (7.7 x ATR)"
+    ],
+    "id": "202612180750",
+    "status": "open"
+  },
   "account": {
     "balance": 10000.0,
     "risk_pct": 1.0,
