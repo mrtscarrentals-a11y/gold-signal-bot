@@ -40,6 +40,14 @@ class Config:
     orb_range_min_atr: float = 1.0
     orb_range_max_atr: float = 10.0
 
+    # ICC (Indication, Correction, Continuation)
+    icc_swing_k: int = 3             # bars each side that define a swing high/low on the 15M
+    icc_window: int = 48             # 15M bars to scan (12 hours)
+    icc_max_age: int = 24            # the break (indication) must be within the last 24 15M bars
+    icc_depth_min: float = 0.30      # pullback must retrace 30%-80% of the leg
+    icc_depth_max: float = 0.80
+    icc_micro_bars: int = 6          # 5M trigger: close beyond the high/low of the last 6 5M bars
+
     # Strategies the live engine checks, in priority order
     strategies: tuple = ("pullback", "london_breakout")
 

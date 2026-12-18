@@ -5,6 +5,7 @@ Rules decide whether there is a trade; the points score is shown as the confiden
 """
 from __future__ import annotations
 import math
+import numpy as np
 import pandas as pd
 
 from .config import Config
@@ -247,9 +248,111 @@ def evaluate_ny_orb(fr: dict, t: pd.Timestamp, cfg: Config):
     return _range_breakout(fr, t, cfg, "ny_orb", rs, re, we, cfg.orb_range_min_atr, cfg.orb_range_max_atr)
 
 
+def _swing_idx(x: np.ndarray, k: int, high: bool) -> list:
+    out = []
+    for i in range(k, len(x) - k):
+        seg = x[i - k:i + k + 1]
+        ext = seg.max() if high else seg.min()
+        if x[i] == ext and (seg == ext).sum() == 1:
+            out.append(i)
+    return out
+
+
+def _icc_setup(h: np.ndarray, l: np.ndarray, c: np.ndarray, cfg: Config):
+    """Long-side ICC on 15M arrays (shorts are handled by negating the series).
+    Returns (pullback_low, depth) or None."""
+    n, k = len(h), cfg.icc_swing_k
+    best = None  # (break position, swing position)
+    for s in _swing_idx(h, k, True):
+        after = np.nonzero(c[s + 1:] > h[s])[0]
+        if len(after) == 0:
+            continue
+        j = s + 1 + int(after[0])
+        if best is None or j > best[0]:
+            best = (j, s)
+    if best is None:
+        return None
+    j, s = best
+    if j < n - cfg.icc_max_age or j > n - 3:
+        return None
+    leg_low = l[s:j + 1].min()
+    peak_pos = j + int(np.argmax(h[j:]))
+    if peak_pos >= n - 1:
+        return None  # still making new highs, no correction yet
+    peak = h[peak_pos]
+    pb_low = l[peak_pos:].min()
+    if pb_low <= leg_low or peak <= leg_low:
+        return None
+    depth = (peak - pb_low) / (peak - leg_low)
+    if not (cfg.icc_depth_min <= depth <= cfg.icc_depth_max):
+        return None
+    return float(pb_low), float(depth)
+
+
+def evaluate_icc(fr: dict, t: pd.Timestamp, cfg: Config):
+    f5, f15, f1h, f4h = fr["5min"], fr["15min"], fr["1h"], fr["4h"]
+    ctx = {"time": t.isoformat(), "note": ""}
+    if len(f5) < 30 or len(f15) < 60 or len(f1h) < 210 or len(f4h) < 55:
+        ctx["note"] = "Not enough price history yet"
+        return None, ctx
+    b5, b15, b1h, b4h = f5.iloc[-1], f15.iloc[-1], f1h.iloc[-1], f4h.iloc[-1]
+    t1h, t4h = _trend(b1h, "ema50", "ema200"), _trend(b4h, "ema20", "ema50")
+    atr15 = float(b15["atr"])
+    ctx.update(price=round(float(b5["close"]), 2), trend_4h=_name(t4h), trend_1h=_name(t1h),
+               atr_15m=round(atr15, 2))
+    if not in_session(t, cfg):
+        ctx["note"] = "Outside London/New York session"
+        return None, ctx
+    d = t1h
+    if d == 0 or t4h == -d:
+        ctx["note"] = "1H trend unclear or 4H trend disagrees, no trade"
+        return None, ctx
+
+    w = f15.iloc[-cfg.icc_window:]
+    h, l, c = w["high"].values, w["low"].values, w["close"].values
+    setup = _icc_setup(h, l, c, cfg) if d == 1 else _icc_setup(-l, -h, -c, cfg)
+    if setup is None:
+        ctx["note"] = "Trend is " + _name(d) + ", no indication + correction setup yet"
+        return None, ctx
+    pb_ext, depth = setup
+    pb_ext = pb_ext if d == 1 else -pb_ext  # back to real prices (pullback low or high)
+
+    m = cfg.icc_micro_bars
+    prev = f5.iloc[-(m + 1):-1]
+    if d == 1:
+        trig = b5["close"] > prev["high"].max() and b5["close"] > b5["open"] and b5["close"] > b5["ema20"]
+    else:
+        trig = b5["close"] < prev["low"].min() and b5["close"] < b5["open"] and b5["close"] < b5["ema20"]
+    if not trig:
+        ctx["note"] = "Correction found, waiting for the 5M continuation trigger"
+        return None, ctx
+
+    score = 60
+    reasons = [
+        f"1H trend {_name(t1h)}; 4H trend is not against it",
+        "15M broke a swing level (indication), then pulled back " + f"{depth * 100:.0f}% of the leg (correction)",
+        "5M closed beyond its recent range in the trend direction (continuation)",
+    ]
+    if t4h == d:
+        score += 15
+        reasons.append("4H trend also agrees")
+    if 0.382 <= depth <= 0.618:
+        score += 15
+        reasons.append("Pullback depth is in the classic 38-62% zone")
+    if (d == 1 and b15["rsi"] > 50) or (d == -1 and b15["rsi"] < 50):
+        score += 10
+        reasons.append("15M RSI is on the trend side of 50")
+    entry = float(b5["close"])
+    raw_sl = pb_ext - 0.25 * atr15 if d == 1 else pb_ext + 0.25 * atr15
+    sig = make_signal(d, entry, raw_sl, atr15, t, cfg, "icc", score, reasons)
+    ctx["note"] = "Signal generated"
+    return sig, ctx
+
+
 # name -> (function, max signals per day). None means no daily cap.
 STRATEGIES = {
     "pullback": (evaluate, None),
     "london_breakout": (evaluate_london_breakout, 1),
     "ny_orb": (evaluate_ny_orb, 1),
+    "icc": (evaluate_icc, 2),
 }
