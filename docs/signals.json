@@ -1,7 +1,17 @@
 {
   "history": [],
-  "updated": "2026-12-18T00:00:00+00:00",
-  "market": {"note": "Waiting for the first scheduled run"},
+  "updated": "2026-12-18T01:33:08.059477+00:00",
+  "market": {
+    "time": "2026-12-18T01:30:00+00:00",
+    "note": "Range still forming",
+    "price": 3706.05,
+    "trend_1h": "down",
+    "atr_15m": 7.07
+  },
   "latest": null,
-  "account": {"balance": 10000, "risk_pct": 1.0, "mode": "DEMO / signals only"}
+  "account": {
+    "balance": 10000.0,
+    "risk_pct": 1.0,
+    "mode": "DEMO / signals only"
+  }
 }
