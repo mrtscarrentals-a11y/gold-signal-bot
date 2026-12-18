@@ -33,6 +33,13 @@ class Config:
     bo_trend_filter: bool = False    # require the 1H trend to agree with the breakout
     bo_max_chase_atr: float = 1.0
 
+    # New York opening range breakout (times are New York time)
+    orb_open_et: str = "08:00"
+    orb_range_min: int = 30          # opening range length in minutes
+    orb_end_et: str = "11:00"
+    orb_range_min_atr: float = 1.0
+    orb_range_max_atr: float = 10.0
+
     # Strategies the live engine checks, in priority order
     strategies: tuple = ("pullback", "london_breakout")
 

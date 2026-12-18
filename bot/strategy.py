@@ -156,8 +156,9 @@ def make_signal(d: int, entry: float, raw_sl: float, atr15: float, t: pd.Timesta
     }
 
 
-def evaluate_london_breakout(fr: dict, t: pd.Timestamp, cfg: Config):
-    """Trade the FIRST 15M close outside the Asian range (00:00-07:00 UTC) during the London morning."""
+def _range_breakout(fr: dict, t: pd.Timestamp, cfg: Config, name: str, rs: pd.Timestamp,
+                    re: pd.Timestamp, we: pd.Timestamp, rmin: float, rmax: float):
+    """Trade the FIRST 15M close outside the range formed between rs and re, if it closes before we."""
     f5, f15, f1h = fr["5min"], fr["15min"], fr["1h"]
     ctx = {"time": t.isoformat(), "note": ""}
     if len(f5) < 30 or len(f15) < 60 or len(f1h) < 210:
@@ -168,29 +169,31 @@ def evaluate_london_breakout(fr: dict, t: pd.Timestamp, cfg: Config):
     t1h = _trend(b1h, "ema50", "ema200")
     ctx.update(price=round(float(b5["close"]), 2), trend_1h=_name(t1h), atr_15m=round(atr15, 2))
 
-    day = t.normalize()
     if t.weekday() >= 5:
         ctx["note"] = "Weekend"
         return None, ctx
-    asian = f5[(f5.index >= day) & (f5.index < day + pd.Timedelta(hours=7))]
-    if len(asian) < 60:
-        ctx["note"] = "No Asian range yet"
+    if t < re:
+        ctx["note"] = "Range still forming"
         return None, ctx
-    hi, lo = float(asian["high"].max()), float(asian["low"].min())
-    ctx.update(asian_high=round(hi, 2), asian_low=round(lo, 2))
+    rng5 = f5[(f5.index >= rs) & (f5.index < re)]
+    if len(rng5) < 0.8 * (re - rs) / PERIOD["5min"]:
+        ctx["note"] = "No range data for today"
+        return None, ctx
+    hi, lo = float(rng5["high"].max()), float(rng5["low"].min())
+    ctx.update(range_high=round(hi, 2), range_low=round(lo, 2))
     ratio = (hi - lo) / atr15 if atr15 > 0 else 0
-    if not (cfg.bo_range_min_atr <= ratio <= cfg.bo_range_max_atr):
-        ctx["note"] = "Asian range too small or too large today"
+    if not (rmin <= ratio <= rmax):
+        ctx["note"] = "Range too small or too large today"
         return None, ctx
 
-    today = f15[f15.index >= day + pd.Timedelta(hours=7)]
+    after = f15[f15.index >= re]
     buf = cfg.bo_buffer_atr * atr15
-    out = today[(today["close"] > hi + buf) | (today["close"] < lo - buf)]
+    out = after[(after["close"] > hi + buf) | (after["close"] < lo - buf)]
     if out.empty:
-        ctx["note"] = "Waiting for a breakout of the Asian range"
+        ctx["note"] = "Waiting for a breakout of the range"
         return None, ctx
     first, first_end = out.iloc[0], out.index[0] + PERIOD["15min"]
-    if first_end > day + pd.Timedelta(hours=cfg.bo_end_hour):
+    if first_end > we:
         ctx["note"] = "Breakout came too late in the session"
         return None, ctx
     if t - first_end > pd.Timedelta(minutes=30):
@@ -208,7 +211,7 @@ def evaluate_london_breakout(fr: dict, t: pd.Timestamp, cfg: Config):
         return None, ctx
 
     score = 60
-    reasons = [f"First 15M close {'above' if d == 1 else 'below'} the Asian range ({lo:.2f} - {hi:.2f})"]
+    reasons = [f"First 15M close {'above' if d == 1 else 'below'} the range ({lo:.2f} - {hi:.2f})"]
     if t1h == d:
         score += 20
         reasons.append("1H trend agrees with the breakout")
@@ -218,14 +221,35 @@ def evaluate_london_breakout(fr: dict, t: pd.Timestamp, cfg: Config):
         reasons.append("Strong breakout candle (large body)")
     if 3 <= ratio <= 10:
         score += 10
-        reasons.append(f"Asian range is a normal size ({ratio:.1f} x ATR)")
-    sig = make_signal(d, entry, (hi + lo) / 2, atr15, t, cfg, "london_breakout", score, reasons)
+        reasons.append(f"Range is a normal size ({ratio:.1f} x ATR)")
+    sig = make_signal(d, entry, (hi + lo) / 2, atr15, t, cfg, name, score, reasons)
     ctx["note"] = "Signal generated"
     return sig, ctx
+
+
+def evaluate_london_breakout(fr: dict, t: pd.Timestamp, cfg: Config):
+    """Asian range (00:00-07:00 UTC), breakout must close by bo_end_hour UTC."""
+    day = t.normalize()
+    return _range_breakout(fr, t, cfg, "london_breakout", day, day + pd.Timedelta(hours=7),
+                           day + pd.Timedelta(hours=cfg.bo_end_hour), cfg.bo_range_min_atr, cfg.bo_range_max_atr)
+
+
+def _et(date: str, hhmm: str) -> pd.Timestamp:
+    return pd.Timestamp(f"{date} {hhmm}").tz_localize("America/New_York").tz_convert("UTC")
+
+
+def evaluate_ny_orb(fr: dict, t: pd.Timestamp, cfg: Config):
+    """New York opening range breakout. Times are New York time, so daylight saving is handled."""
+    date = t.strftime("%Y-%m-%d")
+    rs = _et(date, cfg.orb_open_et)
+    re = rs + pd.Timedelta(minutes=cfg.orb_range_min)
+    we = _et(date, cfg.orb_end_et)
+    return _range_breakout(fr, t, cfg, "ny_orb", rs, re, we, cfg.orb_range_min_atr, cfg.orb_range_max_atr)
 
 
 # name -> (function, max signals per day). None means no daily cap.
 STRATEGIES = {
     "pullback": (evaluate, None),
     "london_breakout": (evaluate_london_breakout, 1),
+    "ny_orb": (evaluate_ny_orb, 1),
 }

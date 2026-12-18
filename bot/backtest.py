@@ -87,6 +87,7 @@ def variants(cfg: Config) -> dict:
         "pullback": ("pullback", cfg),
         "london_breakout": ("london_breakout", cfg),
         "london_breakout_1h_trend": ("london_breakout", replace(cfg, bo_trend_filter=True)),
+        "ny_orb": ("ny_orb", cfg),
     }
 
 
