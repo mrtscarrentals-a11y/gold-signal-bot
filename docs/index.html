@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gold Signals (XAUUSD)</title>
+<style>
+  :root { --bg:#0f1115; --card:#181b22; --line:#262b36; --text:#e8eaf0; --mute:#8b93a7;
+          --buy:#2ecc8f; --sell:#ff5c6c; --gold:#e6b84a; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; }
+  .wrap { max-width:760px; margin:0 auto; padding:16px; }
+  h1 { font-size:20px; margin:0; color:var(--gold); }
+  h2 { font-size:13px; text-transform:uppercase; letter-spacing:.06em; color:var(--mute); margin:0 0 10px; }
+  .top { display:flex; justify-content:space-between; align-items:flex-start; gap:8px; margin-bottom:14px; }
+  .sub { color:var(--mute); font-size:12px; }
+  .pill { font-size:11px; padding:3px 8px; border-radius:99px; border:1px solid var(--line); color:var(--mute); white-space:nowrap; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; margin-bottom:12px; }
+  .dir { font-size:30px; font-weight:800; }
+  .buy { color:var(--buy); } .sell { color:var(--sell); }
+  .grid { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; margin:12px 0; }
+  .k { font-size:11px; color:var(--mute); text-transform:uppercase; letter-spacing:.05em; }
+  .v { font-size:18px; font-weight:650; }
+  .bar { height:8px; background:var(--line); border-radius:6px; overflow:hidden; }
+  .bar > div { height:100%; background:var(--gold); }
+  ul { margin:8px 0 0; padding-left:18px; color:var(--mute); font-size:13px; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th, td { text-align:left; padding:7px 4px; border-bottom:1px solid var(--line); }
+  th { color:var(--mute); font-weight:500; font-size:11px; text-transform:uppercase; }
+  .tag { font-size:11px; padding:2px 7px; border-radius:6px; background:var(--line); }
+  .tag.tp { background:#173a2b; color:var(--buy); } .tag.sl { background:#43202a; color:var(--sell); }
+  .tag.open { background:#3a3217; color:var(--gold); }
+  .note { color:var(--mute); font-size:12px; margin-top:10px; }
+  #chart { height:380px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div><h1>Gold Signals · XAUUSD</h1><div class="sub" id="updated">Loading…</div></div>
+    <span class="pill" id="mode">DEMO</span>
+  </div>
+
+  <div class="card" id="signal"></div>
+  <div class="card"><h2>Market view</h2><div class="grid" id="market"></div><div class="sub" id="marketnote"></div></div>
+  <div class="card"><h2>Live record</h2><div class="grid" id="live"></div></div>
+  <div class="card"><h2>Backtest (past data)</h2><div class="grid" id="bt"></div><div class="sub" id="btnote"></div></div>
+  <div class="card"><h2>Signal history</h2><div style="overflow-x:auto"><table id="hist"></table></div></div>
+  <div class="card"><h2>Chart</h2><div id="chart"></div></div>
+
+  <p class="note">Demo / educational use only. These are rule-based signals, not financial advice, and past results do not guarantee future results. Always check your broker's live price before entering a trade.</p>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const cell = (k, v) => `<div><div class="k">${esc(k)}</div><div class="v">${esc(v)}</div></div>`;
+const fmtTime = iso => new Date(iso).toLocaleString([], {month:'short', day:'numeric', hour:'2-digit', minute:'2-digit'});
+
+async function getJson(path) {
+  try { const r = await fetch(path + '?t=' + Date.now()); return r.ok ? await r.json() : null; } catch (e) { return null; }
+}
+
+function renderSignal(s, market) {
+  const el = $('signal');
+  if (!s) {
+    el.innerHTML = `<h2>Current signal</h2><div class="dir" style="color:var(--mute)">No trade right now</div>
+      <div class="sub" style="margin-top:6px">${esc((market && market.note) || 'Waiting for the first run')}</div>`;
+    return;
+  }
+  const cls = s.direction === 'BUY' ? 'buy' : 'sell';
+  el.innerHTML = `<h2>Current signal · ${esc(fmtTime(s.time))}</h2>
+    <div class="dir ${cls}">${esc(s.direction)} XAUUSD</div>
+    <div class="grid">
+      ${cell('Entry (near)', s.entry)}${cell('Lot size', s.lot)}
+      ${cell('Stop loss', s.sl)}${cell('Take profit', s.tp)}
+      ${cell('Risk', '$' + s.risk_usd)}${cell('Risk : reward', '1 : ' + s.rr)}
+    </div>
+    <div class="k">Confidence ${esc(s.confidence)} / 100</div>
+    <div class="bar"><div style="width:${Math.min(100, s.confidence)}%"></div></div>
+    <ul>${s.reasons.map(r => `<li>${esc(r)}</li>`).join('')}</ul>`;
+}
+
+function renderStats(el, st) {
+  if (!st || !st.trades) { el.innerHTML = '<div class="sub">No results yet</div>'; return; }
+  el.innerHTML = cell('Trades', st.trades) + cell('Win rate', st.win_rate_pct + '%') +
+    cell('Total R', st.total_r) + cell('Avg R / trade', st.avg_r) +
+    (st.profit_factor != null ? cell('Profit factor', st.profit_factor) : '') +
+    cell('Max drawdown', st.max_drawdown_r + ' R');
+}
+
+function liveStats(h) {
+  const done = h.filter(x => x.status && x.status !== 'open');
+  if (!done.length) return null;
+  const r = done.map(x => x.r || 0), w = r.filter(x => x > 0), l = r.filter(x => x <= 0);
+  const sum = a => a.reduce((p, c) => p + c, 0);
+  let peak = 0, cur = 0, dd = 0;
+  r.forEach(x => { cur += x; peak = Math.max(peak, cur); dd = Math.max(dd, peak - cur); });
+  return { trades: r.length, win_rate_pct: +(100 * w.length / r.length).toFixed(1), total_r: +sum(r).toFixed(1),
+           avg_r: +(sum(r) / r.length).toFixed(2), profit_factor: l.length && sum(l) < 0 ? +(sum(w) / -sum(l)).toFixed(2) : null,
+           max_drawdown_r: +dd.toFixed(1) };
+}
+
+(async () => {
+  const d = await getJson('signals.json');
+  if (d) {
+    $('updated').textContent = 'Updated ' + fmtTime(d.updated) + ' (your time)';
+    $('mode').textContent = (d.account && d.account.mode) || 'DEMO';
+    renderSignal(d.latest, d.market);
+    const m = d.market || {};
+    $('market').innerHTML = cell('Price', m.price ?? '–') + cell('4H trend', m.trend_4h ?? '–') +
+      cell('1H trend', m.trend_1h ?? '–') + cell('15M ATR', m.atr_15m ?? '–');
+    $('marketnote').textContent = m.note || '';
+    const h = d.history || [];
+    renderStats($('live'), liveStats(h));
+    $('hist').innerHTML = '<tr><th>Time</th><th>Side</th><th>Entry</th><th>SL</th><th>TP</th><th>Conf</th><th>Result</th></tr>' +
+      h.slice().reverse().slice(0, 40).map(x => `<tr><td>${esc(fmtTime(x.time))}</td>
+        <td class="${x.direction === 'BUY' ? 'buy' : 'sell'}">${esc(x.direction)}</td><td>${esc(x.entry)}</td><td>${esc(x.sl)}</td><td>${esc(x.tp)}</td>
+        <td>${esc(x.confidence)}</td><td><span class="tag ${esc(x.status)}">${esc(x.status === 'open' ? 'open' : (x.r > 0 ? '+' : '') + x.r + 'R')}</span></td></tr>`).join('');
+  } else {
+    $('updated').textContent = 'No data yet';
+    renderSignal(null, null);
+  }
+  const b = await getJson('backtest.json');
+  if (b) {
+    renderStats($('bt'), b.stats);
+    $('btnote').textContent = 'Tested ' + fmtTime(b.range.from) + ' to ' + fmtTime(b.range.to) + ', spread cost included.';
+  } else { $('bt').innerHTML = '<div class="sub">Run the Backtest workflow to fill this in</div>'; }
+})();
+</script>
+
+<script src="https://s3.tradingview.com/tv.js"></script>
+<script>
+  if (window.TradingView) {
+    new TradingView.widget({ container_id: 'chart', symbol: 'OANDA:XAUUSD', interval: '15', theme: 'dark',
+      timezone: 'Etc/UTC', style: '1', locale: 'en', autosize: true, hide_side_toolbar: true,
+      studies: ['MAExp@tv-basicstudies', 'RSI@tv-basicstudies'] });
+  }
+</script>
+</body>
+</html>
