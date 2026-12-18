@@ -49,7 +49,7 @@ class Config:
     icc_micro_bars: int = 6          # 5M trigger: close beyond the high/low of the last 6 5M bars
 
     # Strategies the live engine checks, in priority order
-    strategies: tuple = ("pullback", "london_breakout")
+    strategies: tuple = ("london_breakout",)
 
     # Sessions (UTC), Monday to Friday only: London + New York
     session_start_utc: int = 7

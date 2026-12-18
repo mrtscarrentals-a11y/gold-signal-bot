@@ -2,16 +2,15 @@
 
 Rule-based trade signals for XAUUSD (gold), with a web dashboard. Demo and learning use only. It does not place trades.
 
-## How a signal is made
+## How a signal is made (live strategy: London breakout)
 
-1. **4H + 1H** must agree on the trend (EMA20/50 on 4H, EMA50/200 on 1H).
-2. **15M** must pull back to its EMA20 and close back in the trend direction.
-3. **5M** must print a trigger candle in the trade direction.
-4. RSI and MACD momentum and normal volatility add to a 0-100 confidence score (minimum 75 to show a signal).
-5. Only 07:00-20:00 UTC, Monday to Friday. One open signal at a time. Signals pause after a 3% daily loss.
+1. The Asian-session range is 00:00-07:00 UTC.
+2. The first 15M candle that closes outside that range before 11:00 UTC gives the direction.
+3. One trade per day at most. Stop loss near the middle of the range (clamped to 1-3x ATR), take profit 1.5x the stop distance.
+4. Lot size is calculated so a stop-out loses about 1% of the $10,000 demo balance (1.00 lot = 100 oz).
+5. Signals pause after a 3% daily loss. One open signal at a time.
 
-Stop loss sits beyond the recent 15M swing, clamped to 1-3x ATR. Take profit is 1.5x the stop distance.
-Lot size is calculated so a stop-out loses about 1% of the $10,000 demo balance (1.00 lot = 100 oz).
+Other strategies (trend pullback, NY opening range breakout, ICC) are in the code and in the backtest comparison but are switched off live.
 Every setting is in `bot/config.py`.
 
 ## Setup
