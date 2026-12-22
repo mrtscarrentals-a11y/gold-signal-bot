@@ -25,15 +25,13 @@
       "r": 1.48
     }
   ],
-  "updated": "2026-12-21T18:05:13.529839+00:00",
+  "updated": "2026-12-22T00:33:05.454578+00:00",
   "market": {
-    "time": "2026-12-21T18:05:00+00:00",
-    "note": "Today's breakout already happened earlier",
-    "price": 3620.84,
+    "time": "2026-12-22T00:30:00+00:00",
+    "note": "Range still forming",
+    "price": 3623.22,
     "trend_1h": "down",
-    "atr_15m": 6.07,
-    "range_high": 3687.86,
-    "range_low": 3643.7
+    "atr_15m": 4.64
   },
   "latest": null,
   "account": {
