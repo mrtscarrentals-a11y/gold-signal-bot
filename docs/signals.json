@@ -25,13 +25,13 @@
       "r": 1.48
     }
   ],
-  "updated": "2026-12-24T14:38:18.827637+00:00",
+  "updated": "2026-12-24T20:16:08.932477+00:00",
   "market": {
-    "time": "2026-12-24T14:35:00+00:00",
+    "time": "2026-12-24T20:15:00+00:00",
     "note": "Waiting for a breakout of the range",
-    "price": 3632.42,
+    "price": 3636.79,
     "trend_1h": "down",
-    "atr_15m": 5.39,
+    "atr_15m": 3.89,
     "range_high": 3662.09,
     "range_low": 3605.07
   },
