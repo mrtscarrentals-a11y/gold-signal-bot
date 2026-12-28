@@ -25,15 +25,15 @@
       "r": 1.48
     }
   ],
-  "updated": "2026-12-25T20:03:33.359155+00:00",
+  "updated": "2026-12-28T17:28:52.372850+00:00",
   "market": {
-    "time": "2026-12-25T20:00:00+00:00",
-    "note": "Waiting for a breakout of the range",
-    "price": 3639.6,
+    "time": "2026-12-28T17:25:00+00:00",
+    "note": "Breakout came too late in the session",
+    "price": 3589.19,
     "trend_1h": "down",
-    "atr_15m": 0.94,
-    "range_high": 3640.34,
-    "range_low": 3636.65
+    "atr_15m": 6.92,
+    "range_high": 3642.91,
+    "range_low": 3585.39
   },
   "latest": null,
   "account": {
