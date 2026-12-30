@@ -25,13 +25,13 @@
       "r": 1.48
     }
   ],
-  "updated": "2026-12-30T14:52:09.818787+00:00",
+  "updated": "2026-12-30T21:02:10.874872+00:00",
   "market": {
-    "time": "2026-12-30T14:50:00+00:00",
+    "time": "2026-12-30T21:00:00+00:00",
     "note": "Breakout came too late in the session",
-    "price": 3548.55,
+    "price": 3521.07,
     "trend_1h": "down",
-    "atr_15m": 6.38,
+    "atr_15m": 6.73,
     "range_high": 3571.94,
     "range_low": 3533.04
   },
